@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.victuscaf.gimnasio.dto.ApiResponse;
 import com.victuscaf.gimnasio.dto.AprobarSolicitudPlusDTO;
+import com.victuscaf.gimnasio.dto.ConfiguracionCuposDTO;
 import com.victuscaf.gimnasio.dto.EquipoDTO;
 import com.victuscaf.gimnasio.dto.HorarioDisponibleDTO;
 import com.victuscaf.gimnasio.dto.RespuestaSolicitudPlusDTO;
 import com.victuscaf.gimnasio.dto.TarifaUpdateDTO;
+import com.victuscaf.gimnasio.models.ConfiguracionCupos;
 import com.victuscaf.gimnasio.models.Equipo;
 import com.victuscaf.gimnasio.models.EstadoSolicitudPlus;
 import com.victuscaf.gimnasio.models.FlujoDeCaja;
@@ -30,6 +32,7 @@ import com.victuscaf.gimnasio.models.TipoDeCliente;
 import com.victuscaf.gimnasio.models.UsuarioSistema;
 import com.victuscaf.gimnasio.repository.UsuarioSistemaRepository;
 import com.victuscaf.gimnasio.service.AdminService;
+import com.victuscaf.gimnasio.service.ConfiguracionCuposService;
 import com.victuscaf.gimnasio.service.EntrenadorService;
 import com.victuscaf.gimnasio.service.InventarioService;
 import com.victuscaf.gimnasio.service.SolicitudPlusService;
@@ -53,7 +56,23 @@ public class AdminController {
     private final InventarioService inventarioService;
     private final SolicitudPlusService solicitudPlusService;
     private final EntrenadorService entrenadorService;
+    private final ConfiguracionCuposService configuracionCuposService;
     private final UsuarioSistemaRepository usuarioSistemaRepository;
+
+    // ─── Configuracion de cupos ─────────────────────────────────────
+
+    @GetMapping("/configuracion/cupos")
+    public ResponseEntity<ApiResponse<ConfiguracionCupos>> obtenerCupos() {
+        return ResponseEntity.ok(
+                ApiResponse.success("Configuracion de cupos", configuracionCuposService.obtener()));
+    }
+
+    @PutMapping("/configuracion/cupos")
+    public ResponseEntity<ApiResponse<ConfiguracionCupos>> actualizarCupos(
+            @Valid @RequestBody ConfiguracionCuposDTO dto) {
+        return ResponseEntity.ok(ApiResponse.success("Cupos actualizados",
+                configuracionCuposService.actualizar(dto)));
+    }
 
     // ─── Tarifas ─────────────────────────────────────────────────────
 

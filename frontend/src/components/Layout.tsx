@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiLogOut, FiUsers, FiUserPlus, FiHome, FiMenu, FiX, FiDollarSign, FiTrendingDown, FiAlertTriangle, FiUserCheck, FiFileText, FiUserMinus } from 'react-icons/fi';
+import { FiLogOut, FiUsers, FiUserPlus, FiHome, FiMenu, FiX, FiDollarSign, FiTrendingDown, FiAlertTriangle, FiUserCheck, FiFileText, FiUserMinus, FiSettings } from 'react-icons/fi';
 
 interface LayoutProps {
   children: ReactNode;
@@ -17,6 +17,7 @@ interface NavItem {
 const NAV_POR_ROL: Record<string, NavItem[]> = {
   ADMINISTRADOR: [
     { to: '/admin', label: 'Usuarios del sistema', icon: FiUsers },
+    { to: '/configuracion', label: 'Configuración de cupos', icon: FiSettings },
     { to: '/gestion-clientes', label: 'Clientes (Mensual/Diario/EPS)', icon: FiUserPlus },
     { to: '/registrar-pago', label: 'Registrar Pago', icon: FiDollarSign },
     { to: '/gastos-operativos', label: 'Gastos Operativos', icon: FiTrendingDown },

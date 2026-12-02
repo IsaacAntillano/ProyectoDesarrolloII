@@ -493,9 +493,9 @@ public class ClienteService {
      * servicio plus queda sin fecha de corte hasta que se cancele.
      */
     private void asignarEntrenadorAutomatico(Usuario cliente, OrigenAsignacion origen, LocalDate fechaFin) {
+        int cupoMaximo = asignacionEntrenadorService.cupoMaximoClientes();
         Entrenador entrenador = entrenadorRepository.findByEstadoTrue().stream()
-                .filter(e -> asignacionEntrenadorService.contarClientesActivos(e)
-                        < AsignacionEntrenadorService.MAX_CLIENTES_POR_ENTRENADOR)
+                .filter(e -> asignacionEntrenadorService.contarClientesActivos(e) < cupoMaximo)
                 .min(Comparator.comparingLong(asignacionEntrenadorService::contarClientesActivos))
                 .orElseThrow(() -> new RuntimeException(
                         "No hay entrenadores disponibles en este momento. Contacte al administrador."));
@@ -536,7 +536,7 @@ public class ClienteService {
 
     /**
      * Asigna o cambia el entrenador de cualquier tipo de cliente (mensual,
-     * diario o EPS). Cierra la asignación anterior y respeta el cupo de 4.
+     * diario o EPS). Cierra la asignación anterior y respeta el cupo configurable.
      * Solo administrador.
      */
     @Transactional

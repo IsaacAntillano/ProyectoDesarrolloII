@@ -23,7 +23,7 @@
     {
       "id": "n-readme",
       "type": "file",
-      "file": "Readme.md",
+      "file": "README.md",
       "x": 380,
       "y": -1520,
       "width": 440,
@@ -1367,6 +1367,66 @@
       "width": 360,
       "height": 80,
       "color": "4"
+    },
+    {
+      "id": "g-sesion-cupos",
+      "type": "group",
+      "label": "Sesión 2026-12-01 · cupos configurables y usabilidad",
+      "x": -1000,
+      "y": 1780,
+      "width": 2440,
+      "height": 330,
+      "color": "5"
+    },
+    {
+      "id": "n-sesion-cupos",
+      "type": "text",
+      "text": "# SESIÓN 2026-12-01 · CUPOS CONFIGURABLES\n\nCupos por rol y por entrenador editables por el admin.\nSmoke de cupos: lectura/edición, permisos y reglas OK.",
+      "x": -960,
+      "y": 1810,
+      "width": 420,
+      "height": 100,
+      "color": "6"
+    },
+    {
+      "id": "n-cupos-config",
+      "type": "text",
+      "text": "**Cupos configurables**\n`ConfiguracionCupos` (fila id=1)\nseed 2/4/6/4\n`GET/PUT /api/admin/configuracion/cupos`\n`GET /api/configuracion/cupos` (autenticado)",
+      "x": -480,
+      "y": 1930,
+      "width": 440,
+      "height": 120,
+      "color": "1"
+    },
+    {
+      "id": "n-cupos-ui",
+      "type": "text",
+      "text": "**UI**\n`/configuracion` (solo admin)\n`Configuracion.tsx`, `configuracionService.ts`;\ncupo real en Entrenador, Secretaría y Admin",
+      "x": 0,
+      "y": 1930,
+      "width": 440,
+      "height": 120,
+      "color": "2"
+    },
+    {
+      "id": "n-cupos-reglas",
+      "type": "text",
+      "text": "**Reglas**\nCupos de rol cuentan usuarios activos;\ndesactivar libera el cupo;\nsiempre queda ≥1 admin activo",
+      "x": 480,
+      "y": 1930,
+      "width": 420,
+      "height": 120,
+      "color": "3"
+    },
+    {
+      "id": "n-cupos-form",
+      "type": "text",
+      "text": "**Formularios**\nRegistro diario/EPS: correo y contraseña\nobligatorios; fecha local `hoyISO()`;\nvalidaciones alineadas al backend",
+      "x": 940,
+      "y": 1930,
+      "width": 460,
+      "height": 120,
+      "color": "3"
     }
   ],
   "edges": [
@@ -2114,6 +2174,34 @@
       "id": "e-s3-n-s3-verif",
       "fromNode": "n-sprint3",
       "toNode": "n-s3-verif",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-cupos-config",
+      "fromNode": "n-sesion-cupos",
+      "toNode": "n-cupos-config",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-cupos-ui",
+      "fromNode": "n-sesion-cupos",
+      "toNode": "n-cupos-ui",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-cupos-reglas",
+      "fromNode": "n-sesion-cupos",
+      "toNode": "n-cupos-reglas",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e-cupos-form",
+      "fromNode": "n-sesion-cupos",
+      "toNode": "n-cupos-form",
       "fromSide": "bottom",
       "toSide": "top"
     }

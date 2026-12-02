@@ -8,6 +8,7 @@ import DocumentTypeBar from '../components/DocumentTypeBar';
 import { Field, Input, Select, PasswordInput } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import { getApiErrorMessage } from '../utils/apiError';
+import { hoyISO } from '../utils/format';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,7 +25,7 @@ function validar(form: ClienteMensualDTO): Record<string, string> {
   if (!form.numeroDeDocumento || form.numeroDeDocumento <= 0) errores.numeroDeDocumento = 'Debe ser un número positivo';
   if (!form.nombreCompleto.trim()) errores.nombreCompleto = 'El nombre es obligatorio';
   if (!form.fechaDeNacimiento) errores.fechaDeNacimiento = 'La fecha de nacimiento es obligatoria';
-  else if (form.fechaDeNacimiento > new Date().toISOString().slice(0, 10)) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
+  else if (form.fechaDeNacimiento > hoyISO()) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
   if (!form.telefono || form.telefono <= 0) errores.telefono = 'Debe ser un número positivo';
   if (!EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido';
   if (!form.contrasena || form.contrasena.length < 6) errores.contrasena = 'Mínimo 6 caracteres';
@@ -122,7 +123,7 @@ export default function RegistroCliente() {
             <Input
               id="fecha-nacimiento"
               type="date"
-              max={new Date().toISOString().slice(0, 10)}
+              max={hoyISO()}
               value={formData.fechaDeNacimiento}
               onChange={(e) => actualizar('fechaDeNacimiento', e.target.value)}
               required

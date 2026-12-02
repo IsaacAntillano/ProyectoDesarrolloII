@@ -126,16 +126,16 @@ public class SolicitudPlusService {
         if (!Boolean.TRUE.equals(entrenador.getEstado())) {
             throw new RuntimeException("El entrenador no esta activo");
         }
-        if (asignacionService.contarClientesActivos(entrenador) >= AsignacionEntrenadorService.MAX_CLIENTES_POR_ENTRENADOR) {
+        if (asignacionService.contarClientesActivos(entrenador) >= asignacionService.cupoMaximoClientes()) {
             throw new RuntimeException("El entrenador ya tiene el maximo de clientes activos");
         }
         return entrenador;
     }
 
     private Entrenador elegirEntrenadorConCupo() {
+        int cupoMaximo = asignacionService.cupoMaximoClientes();
         return entrenadorRepository.findByEstadoTrue().stream()
-                .filter(e -> asignacionService.contarClientesActivos(e)
-                        < AsignacionEntrenadorService.MAX_CLIENTES_POR_ENTRENADOR)
+                .filter(e -> asignacionService.contarClientesActivos(e) < cupoMaximo)
                 .min(Comparator.comparingLong(asignacionService::contarClientesActivos))
                 .orElseThrow(() -> new RuntimeException(
                         "No hay entrenadores con cupo disponible en este momento"));

@@ -43,8 +43,9 @@ import {
   ETIQUETA_ORIGEN_ASIGNACION,
 } from '../constants/labels';
 import { formatearFecha, formatearHora, formatearNumero, hoyISO } from '../utils/format';
+import { obtenerCuposGenerales } from '../services/configuracionService';
 
-const CUPO_ENTRENADOR = 4;
+const CUPO_ENTRENADOR_POR_DEFECTO = 4;
 const PRESION_RE = /^\d{2,3}\/\d{2,3}$/;
 
 function esPresionValida(v: string) {
@@ -83,6 +84,7 @@ export default function EntrenadorDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cupoMaximo, setCupoMaximo] = useState(CUPO_ENTRENADOR_POR_DEFECTO);
 
   const [agregando, setAgregando] = useState(false);
   const [clienteDoc, setClienteDoc] = useState('');
@@ -109,7 +111,7 @@ export default function EntrenadorDashboard() {
 
   const clienteActivo = clientes.find((c) => String(c.numeroDocumento) === clienteDoc) ?? null;
   const ocupacion = clientes.length;
-  const cupoLleno = ocupacion >= CUPO_ENTRENADOR;
+  const cupoLleno = ocupacion >= cupoMaximo;
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -140,6 +142,13 @@ export default function EntrenadorDashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
+
+  // El cupo de clientes por entrenador es configurable por el administrador.
+  useEffect(() => {
+    obtenerCuposGenerales()
+      .then((c) => setCupoMaximo(c.maxClientesPorEntrenador))
+      .catch(() => setCupoMaximo(CUPO_ENTRENADOR_POR_DEFECTO));
+  }, []);
 
   // Seguimiento del cliente seleccionado: progreso físico, rutinas, historial, meta y mensajes.
   const cargarSeguimiento = useCallback(async () => {
@@ -395,15 +404,15 @@ export default function EntrenadorDashboard() {
               <div className="min-w-[180px] flex-1 sm:max-w-xs">
                 <ProgressBar
                   value={ocupacion}
-                  max={CUPO_ENTRENADOR}
+                  max={cupoMaximo}
                   label="Cupo de clientes activos"
-                  tone={cupoLleno ? 'red' : ocupacion >= 3 ? 'amber' : 'green'}
+                  tone={cupoLleno ? 'red' : ocupacion >= Math.ceil(cupoMaximo * 0.75) ? 'amber' : 'green'}
                 />
               </div>
             </div>
             {cupoLleno && (
               <p role="note" className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-                Tienes el cupo completo ({CUPO_ENTRENADOR}/{CUPO_ENTRENADOR}). No puedes recibir nuevos
+                Tienes el cupo completo ({ocupacion}/{cupoMaximo}). No puedes recibir nuevos
                 clientes hasta que uno deje de estar activo.
               </p>
             )}

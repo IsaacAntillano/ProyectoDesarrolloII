@@ -6,6 +6,7 @@ import DocumentTypeBar from '../components/DocumentTypeBar';
 import { Field, Input, Select, PasswordInput } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import HelpTip from '../components/ui/HelpTip';
+import { hoyISO } from '../utils/format';
 import toast from 'react-hot-toast';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,7 +17,7 @@ function validar(form: ClienteMensualDTO): Record<string, string> {
   if (!form.numeroDeDocumento || form.numeroDeDocumento <= 0) errores.numeroDeDocumento = 'Debe ser un número positivo';
   if (!form.nombreCompleto.trim()) errores.nombreCompleto = 'El nombre es obligatorio';
   if (!form.fechaDeNacimiento) errores.fechaDeNacimiento = 'La fecha de nacimiento es obligatoria';
-  else if (form.fechaDeNacimiento > new Date().toISOString().slice(0, 10)) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
+  else if (form.fechaDeNacimiento > hoyISO()) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
   if (!form.telefono || form.telefono <= 0) errores.telefono = 'Debe ser un número positivo';
   if (!EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido (ej: nombre@correo.com)';
   if (!form.contrasena || form.contrasena.length < 6) errores.contrasena = 'Mínimo 6 caracteres';
@@ -81,7 +82,7 @@ export default function RegistrarClienteMensual() {
         <HelpTip title="¿Qué pasa al registrar un cliente mensual?">
           <p>
             Se crea su contrato por un mes, se le asigna automáticamente un entrenador durante ese
-            primer mes (cupo de 4 clientes por entrenador) y queda habilitado para ingresar al
+            primer mes (según el cupo configurado por el administrador) y queda habilitado para ingresar al
             gimnasio. Después del primer mes puede solicitar el servicio Plus.
           </p>
         </HelpTip>

@@ -96,13 +96,13 @@ completa aquí.
 | **Login** | Mostrar/ocultar contraseña con `aria-pressed`, `autoComplete="username"`/`"current-password"`, errores específicos por causa (401, red caída, inesperado), aviso "tu sesión expiró", credenciales de prueba dentro de `<details>` opt-in. | ✅ |
 | **Secretaría** | Consolidada en un inicio con totales por tipo de cliente y accesos rápidos. El CRUD vive solo en `GestionClientes`. | ✅ |
 | **Gestión de Clientes** | `ConfirmDialog` con consecuencia explícita en lugar de `window.confirm`; modales accesibles para editar, ver contrato, cancelar EPS y asignar entrenador; badges de estado; fechas y documentos formateados; `aria-label` en botones de icono; estados de carga, vacío (con siguiente paso) y error con reintento; tabla con `scope="col"` y `caption`. | ✅ |
-| **Registro Mensual** | Validación inline por campo con `role="alert"`, ayudas de formato, explicación de la consecuencia (entrenador el primer mes, cupo 4) en `HelpTip`, botón con carga, sin pérdida de datos ante error. | ✅ |
+| **Registro Mensual** | Validación inline por campo con `role="alert"`, ayudas de formato, explicación de la consecuencia (entrenador el primer mes, cupo configurable) en `HelpTip`, botón con carga, sin pérdida de datos ante error. | ✅ |
 | **Registro Diario** | Idem, con ayuda del flujo (cobrar → marcar ingreso). | ✅ |
 | **Registro EPS** | Validación de sesiones (≥1), fecha de fin futura, dental/médicos obligatorios; ayuda de qué es la remisión. | ✅ |
 | **Registrar Pago** | Eliminado el control muerto de tipo de documento; tarifa esperada pre-rellenada desde `GET /api/pagos/tarifas`; **resumen de confirmación** antes de cobrar con aviso si el valor no coincide; historial con fechas, moneda y badges; auto-búsqueda con debounce. | ✅ |
 | **Contratos Vencidos** | Resumen (cantidad, antigüedad máxima), ordenación por urgencia, badges de días vencidos, estado vacío positivo, fechas formateadas. | ✅ |
 | **Gastos Operativos** | Totales por tipo, ayuda de cálculo del flujo de caja, formato de moneda consistente, botones con carga. | ✅ |
-| **Solicitudes Plus** | Modales accesibles para aprobar/rechazar; explicación del modo automático (menos clientes, cupo 4) y de la consecuencia; fechas formateadas; filtros accesibles; motivo de rechazo visible para el cliente. | ✅ |
+| **Solicitudes Plus** | Modales accesibles para aprobar/rechazar; explicación del modo automático (menos clientes, cupo configurable) y de la consecuencia; fechas formateadas; filtros accesibles; motivo de rechazo visible para el cliente. | ✅ |
 | **Portal del Cliente** | Confirmación de reserva con detalle del horario; barra de progreso de sesiones EPS con restantes; elegibilidad Plus explicada (después del primer mes) y estados diferenciados (pendiente/aprobada/sin entrenador); estados vacíos con siguiente paso en rutinas, evaluaciones e ingresos; fechas formateadas. | ✅ |
 | **Portal del Entrenador** | Selector de clientes asignados en lugar de escribir el documento a mano (clic en la lista + desplegable); etiquetas reales en la evaluación (antes solo placeholders); validación por rangos (peso, talla, grasa, FC, presión `120/80`) e inicio < fin; cupo con barra de progreso y aviso al completarse; texto en inglés corregido. | ✅ |
 | **Administrador — Gestión de recursos** | Tarifas/equipos/flujo de caja con `labels.ts`, fechas y moneda formateadas, botones con carga, tablas accesibles y error inline con reintento. | ✅ |
@@ -117,8 +117,21 @@ completa aquí.
 - `aria-*`: de 3 usos a navegación, diálogos, campos con `aria-describedby`/`aria-invalid`, barras de progreso con `role="progressbar"` y botones con `aria-label`/`aria-pressed`.
 - Formularios con validación inline y ayudas: registries, pagos, horarios, evaluación, gastos.
 
+### Fase 3 — cupos configurables y repaso de formularios
+
+| Cambio | Heurísticas | Estado |
+| --- | --- | --- |
+| Pantalla **Configuración de cupos** (`/configuracion`, solo admin): edita administradores, secretarias, entrenadores y clientes por entrenador; muestra uso actual, avisa cuando el cupo queda por debajo del uso y comparte el valor con el backend (`ConfiguracionCupos`, fila única, seed 2/4/6/4). | H1, H5, H6, H10 | ✅ |
+| Los cupos de rol cuentan solo usuarios **activos**; desactivar libera el cupo. Se permite desactivar un administrador siempre que quede otro activo (antes se bloqueaban todos). | H3, H5 | ✅ |
+| Entrenador y secretaría muestran el cupo real del backend en vez de un "4" hardcodeado; el mensaje de asignación usa el valor configurado. | H1, H4, H6 | ✅ |
+| Repaso de formularios: correo/contraseña obligatorios con validación en registro diario y EPS (antes decían "opcional" y el backend los exige), fecha de nacimiento no futura, y mensajes de cupo con el valor real. | H5, H9 | ✅ |
+
 ### Verificación realizada
 
 - `npm run build` (typecheck + Vite) y `npm run lint`: ✅
-- Backend: `./mvnw -q compile` tras añadir `GET /api/pagos/tarifas`: ✅
-- La prueba manual existente de flujos funcionales (61 checks) no se re-ejecutó en esta fase porque no se tocó lógica de negocio; el cambio de backend es un endpoint de lectura aditivo. Queda como parte de la **Fase 3** pendiente.
+- Backend: `./mvnw -q compile` tras añadir cupos configurables y `GET /api/configuracion/cupos`: ✅
+- Smoke test ejecutado con una MariaDB efímera en `/tmp` y el backend real en `8080`:
+  - cupos iniciales `2/4/6/4` y persistencia tras `PUT`; validación de cupo `0` → `400`; secretaría puede leer pero no editar (`403`).
+  - cupo de administradores: crear hasta el máximo, bloqueo al llenarse, liberación al desactivar uno y bloqueo al intentar desactivar el último activo.
+  - cupo de clientes por entrenador: con cupo `1` el segundo cliente mensual se rechaza; al ampliarlo a `4` se registra correctamente.
+  - La base efímera se eliminó al terminar; el entorno de desarrollo habitual no requiere cambios.

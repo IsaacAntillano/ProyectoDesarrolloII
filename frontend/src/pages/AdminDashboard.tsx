@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { UsuarioSistema } from '../services/usuarioSistemaService';
 import {
   listarUsuarios,
@@ -35,13 +36,15 @@ import {
   ETIQUETA_ESTADO_EQUIPO,
 } from '../constants/labels';
 import { formatearFecha, formatearMoneda } from '../utils/format';
-import { cupoDisponible, mensajeCupo, ROL_LIMITS } from '../constants/rolLimits';
+import { cupoDisponible, mensajeCupo } from '../constants/rolLimits';
+import { obtenerCupos, type CuposSistema } from '../services/configuracionService';
 import { isServerUnreachable, getApiErrorMessage, SERVER_UNREACHABLE_MESSAGE } from '../utils/apiError';
 import toast from 'react-hot-toast';
-import { FiEdit2, FiTrash2, FiPlus, FiList, FiSearch, FiRefreshCw } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiPlus, FiList, FiSearch, FiRefreshCw, FiSettings } from 'react-icons/fi';
 
 export default function AdminDashboard() {
   const [usuarios, setUsuarios] = useState<UsuarioSistema[]>([]);
+  const [cupos, setCupos] = useState<CuposSistema | null>(null);
   const [loading, setLoading] = useState(true);
   const [modo, setModo] = useState<'list' | 'create' | 'edit'>('list');
   const [currentUser, setCurrentUser] = useState<UsuarioSistema | null>(null);
@@ -87,16 +90,29 @@ export default function AdminDashboard() {
   const [generandoFlujo, setGenerandoFlujo] = useState(false);
   const [errorFlujo, setErrorFlujo] = useState<string | null>(null);
 
-  const currentAdminId = (() => {
+  const { currentAdminId, documentoActual } = (() => {
     const userString = localStorage.getItem('user');
-    if (!userString) return 0;
+    if (!userString) return { currentAdminId: 0, documentoActual: 0 };
     try {
       const parsed = JSON.parse(userString);
-      return parsed?.id ?? 0;
+      return {
+        currentAdminId: parsed?.id ?? 0,
+        documentoActual: Number(parsed?.documento) || 0,
+      };
     } catch {
-      return 0;
+      return { currentAdminId: 0, documentoActual: 0 };
     }
   })();
+
+  const cargarCupos = async () => {
+    try {
+      setCupos(await obtenerCupos());
+    } catch (err) {
+      toast.error(
+        isServerUnreachable(err) ? SERVER_UNREACHABLE_MESSAGE : 'Error al cargar los cupos'
+      );
+    }
+  };
 
   const cargarUsuarios = async () => {
     setLoading(true);
@@ -115,6 +131,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargarUsuarios();
+    cargarCupos();
   }, []);
 
   const cargarTarifas = async () => {
@@ -200,9 +217,10 @@ export default function AdminDashboard() {
 
   const conteoPorRol = useMemo(() => {
     const adminTotal = usuarios.filter((u) => u.rol === 'ADMINISTRADOR').length;
+    const adminActivos = usuarios.filter((u) => u.rol === 'ADMINISTRADOR' && u.estado).length;
     const secActivas = usuarios.filter((u) => u.rol === 'SECRETARIA' && u.estado).length;
     const entActivos = usuarios.filter((u) => u.rol === 'ENTRENADOR' && u.estado).length;
-    return { adminTotal, secActivas, entActivos };
+    return { adminTotal, adminActivos, secActivas, entActivos };
   }, [usuarios]);
 
   const rolesDisponibles = useMemo(() => {
@@ -210,8 +228,9 @@ export default function AdminDashboard() {
     if (modo === 'edit' && currentUser) {
       return roles;
     }
-    return roles.filter((r) => cupoDisponible(r, usuarios));
-  }, [usuarios, modo, currentUser]);
+    if (!cupos) return roles;
+    return roles.filter((r) => cupoDisponible(r, usuarios, cupos));
+  }, [usuarios, modo, currentUser, cupos]);
 
   const usuariosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -328,8 +347,12 @@ export default function AdminDashboard() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cupoDisponible(formData.rol, usuarios)) {
-      toast.error(mensajeCupo(formData.rol));
+    if (!cupos) {
+      toast.error('Espera a que carguen los cupos antes de crear un usuario');
+      return;
+    }
+    if (!cupoDisponible(formData.rol, usuarios, cupos)) {
+      toast.error(mensajeCupo(formData.rol, cupos));
       return;
     }
     setGuardando(true);
@@ -395,6 +418,20 @@ export default function AdminDashboard() {
     }
   };
 
+  /** Un admin solo se puede inactivar si no es el último activo ni el usuario actual. */
+  const puedeInactivar = (user: UsuarioSistema): boolean => {
+    if (user.rol !== 'ADMINISTRADOR') return true;
+    if (user.numeroDeDocumento === documentoActual) return false;
+    return conteoPorRol.adminActivos > 1;
+  };
+
+  const motivoNoInactivar = (user: UsuarioSistema): string => {
+    if (user.numeroDeDocumento === documentoActual) {
+      return 'No puedes inactivar tu propio usuario';
+    }
+    return 'No puedes inactivar al último administrador activo';
+  };
+
   const editUser = (user: UsuarioSistema) => {
     setCurrentUser(user);
     setFormData({
@@ -455,10 +492,25 @@ export default function AdminDashboard() {
         }
       />
 
-      <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
-        <strong>Cupos:</strong> Administrador {conteoPorRol.adminTotal}/{ROL_LIMITS.ADMINISTRADOR}
-        {' · '}Secretarias activas {conteoPorRol.secActivas}/{ROL_LIMITS.SECRETARIA}
-        {' · '}Entrenadores activos {conteoPorRol.entActivos}/{ROL_LIMITS.ENTRENADOR}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+        <p>
+          <strong>Cupos:</strong>{' '}
+          {cupos ? (
+            <>
+              Administradores activos {conteoPorRol.adminActivos}/{cupos.maxAdministradores}
+              {' · '}Secretarias activas {conteoPorRol.secActivas}/{cupos.maxSecretarias}
+              {' · '}Entrenadores activos {conteoPorRol.entActivos}/{cupos.maxEntrenadores}
+            </>
+          ) : (
+            'Cargando cupos...'
+          )}
+        </p>
+        <Link
+          to="/configuracion"
+          className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-3 py-1.5 font-medium text-blue-700 hover:bg-blue-100 [&:focus-visible]:outline-none [&:focus-visible]:ring-2 [&:focus-visible]:ring-blue-500"
+        >
+          <FiSettings aria-hidden="true" /> Ampliar cupos
+        </Link>
       </div>
 
       <div className="mb-6 flex flex-wrap gap-3" role="tablist" aria-label="Sección del panel">
@@ -590,9 +642,9 @@ export default function AdminDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => setAlternando(user)}
-                                  disabled={user.rol === 'ADMINISTRADOR'}
-                                  className={`inline-flex rounded-md p-1 ${user.rol === 'ADMINISTRADOR' ? 'text-gray-300 cursor-not-allowed' : 'text-red-600 hover:text-red-900 [&:focus-visible]:outline-none [&:focus-visible]:ring-2 [&:focus-visible]:ring-red-500'}`}
-                                  title="Inactivar"
+                                  disabled={!puedeInactivar(user)}
+                                  className={`inline-flex rounded-md p-1 ${!puedeInactivar(user) ? 'text-gray-300 cursor-not-allowed' : 'text-red-600 hover:text-red-900 [&:focus-visible]:outline-none [&:focus-visible]:ring-2 [&:focus-visible]:ring-red-500'}`}
+                                  title={puedeInactivar(user) ? 'Inactivar' : motivoNoInactivar(user)}
                                   aria-label={`Inactivar a ${user.nombreCompleto}`}
                                 >
                                   <FiTrash2 size={18} aria-hidden="true" />
@@ -694,8 +746,8 @@ export default function AdminDashboard() {
                       )
                     )}
                   </select>
-                  {modo === 'create' && !cupoDisponible(formData.rol, usuarios) && (
-                    <p role="alert" className="text-xs text-red-600 mt-1">{mensajeCupo(formData.rol)}</p>
+                  {modo === 'create' && cupos && !cupoDisponible(formData.rol, usuarios, cupos) && (
+                    <p role="alert" className="text-xs text-red-600 mt-1">{mensajeCupo(formData.rol, cupos)}</p>
                   )}
                 </div>
                 <div>

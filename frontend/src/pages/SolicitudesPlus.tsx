@@ -22,6 +22,7 @@ import { listarUsuarios, type UsuarioSistema } from '../services/usuarioSistemaS
 import { getApiErrorMessage, isServerUnreachable, SERVER_UNREACHABLE_MESSAGE } from '../utils/apiError';
 import { etiqueta, ETIQUETA_ESTADO_SOLICITUD } from '../constants/labels';
 import { formatearFecha, formatearNumero } from '../utils/format';
+import { obtenerCuposGenerales } from '../services/configuracionService';
 
 const FILTROS: { value: '' | EstadoSolicitudPlus; label: string }[] = [
   { value: 'PENDIENTE', label: 'Pendientes' },
@@ -30,7 +31,7 @@ const FILTROS: { value: '' | EstadoSolicitudPlus; label: string }[] = [
   { value: '', label: 'Todas' },
 ];
 
-const CUPO_ENTRENADOR = 4;
+const CUPO_ENTRENADOR_POR_DEFECTO = 4;
 
 const TONE_SOLICITUD: Record<EstadoSolicitudPlus, 'amber' | 'green' | 'red'> = {
   PENDIENTE: 'amber',
@@ -48,6 +49,7 @@ export default function SolicitudesPlus() {
   const [filtro, setFiltro] = useState<'' | EstadoSolicitudPlus>('PENDIENTE');
   const [solicitudes, setSolicitudes] = useState<SolicitudPlus[]>([]);
   const [entrenadores, setEntrenadores] = useState<UsuarioSistema[]>([]);
+  const [cupoMaximoEntrenador, setCupoMaximoEntrenador] = useState(CUPO_ENTRENADOR_POR_DEFECTO);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +84,12 @@ export default function SolicitudesPlus() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    obtenerCuposGenerales()
+      .then((c) => setCupoMaximoEntrenador(c.maxClientesPorEntrenador))
+      .catch(() => setCupoMaximoEntrenador(CUPO_ENTRENADOR_POR_DEFECTO));
+  }, []);
 
   const confirmarAprobacion = async () => {
     if (!aprobando) return;
@@ -152,7 +160,7 @@ export default function SolicitudesPlus() {
       <HelpTip title="¿Cómo se asigna el entrenador?">
         <p>
           Si dejas el modo automático, el sistema elige el entrenador con menos clientes activos que
-          todavía tenga cupo (máximo {CUPO_ENTRENADOR} por entrenador). También puedes elegir uno
+          todavía tenga cupo (máximo {cupoMaximoEntrenador} por entrenador). También puedes elegir uno
           específico en el desplegable.
         </p>
       </HelpTip>

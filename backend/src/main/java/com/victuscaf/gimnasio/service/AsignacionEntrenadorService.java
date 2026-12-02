@@ -24,8 +24,9 @@ import lombok.RequiredArgsConstructor;
  * <p>Reglas:
  * <ul>
  *   <li>Un cliente tiene como maximo una asignacion activa.</li>
- *   <li>Un entrenador atiende como maximo {@value #MAX_CLIENTES_POR_ENTRENADOR}
- *       clientes activos.</li>
+ *   <li>Un entrenador atiende como maximo el cupo configurable
+ *       ({@link ConfiguracionCuposService#cupoMaximoClientesPorEntrenador()})
+ *       de clientes activos.</li>
  *   <li>Una asignacion con {@code fechaFin} vencida se cierra automaticamente
  *       (es el caso del entrenador incluido el primer mes).</li>
  * </ul>
@@ -37,10 +38,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AsignacionEntrenadorService {
 
-    public static final int MAX_CLIENTES_POR_ENTRENADOR = 4;
-
     private final AsignacionEntrenadorRepository asignacionRepository;
     private final EntrenadorRepository entrenadorRepository;
+    private final ConfiguracionCuposService configuracionCuposService;
 
     @Transactional
     public AsignacionEntrenador asignar(Usuario cliente,
@@ -65,9 +65,10 @@ public class AsignacionEntrenadorService {
         });
 
         long activas = asignacionRepository.countByEntrenadorAndActivaTrue(entrenador);
-        if (activas >= MAX_CLIENTES_POR_ENTRENADOR) {
+        int cupoMaximo = configuracionCuposService.cupoMaximoClientesPorEntrenador();
+        if (activas >= cupoMaximo) {
             throw new RuntimeException("El entrenador " + entrenador.getNombreCompleto()
-                    + " ya tiene el maximo de " + MAX_CLIENTES_POR_ENTRENADOR + " clientes activos");
+                    + " ya tiene el maximo de " + cupoMaximo + " clientes activos");
         }
 
         AsignacionEntrenador asignacion = new AsignacionEntrenador();
@@ -106,6 +107,11 @@ public class AsignacionEntrenadorService {
     public long contarClientesActivos(Entrenador entrenador) {
         expirarVencidas();
         return asignacionRepository.countByEntrenadorAndActivaTrue(entrenador);
+    }
+
+    /** Cupo vigente de clientes activos por entrenador. */
+    public int cupoMaximoClientes() {
+        return configuracionCuposService.cupoMaximoClientesPorEntrenador();
     }
 
     @Transactional

@@ -6,6 +6,7 @@ import DocumentTypeBar from '../components/DocumentTypeBar';
 import { Field, Input, PasswordInput } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import HelpTip from '../components/ui/HelpTip';
+import { hoyISO } from '../utils/format';
 import toast from 'react-hot-toast';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,9 +16,12 @@ function validar(form: ClienteDiarioDTO): Record<string, string> {
   if (!['CC', 'TI', 'CE'].includes(form.tipoDeDocumento)) errores.tipoDeDocumento = 'Elige un tipo de documento';
   if (!form.numeroDeDocumento || form.numeroDeDocumento <= 0) errores.numeroDeDocumento = 'Debe ser un número positivo';
   if (!form.nombreCompleto.trim()) errores.nombreCompleto = 'El nombre es obligatorio';
+  if (!form.fechaDeNacimiento) errores.fechaDeNacimiento = 'La fecha de nacimiento es obligatoria';
+  else if (form.fechaDeNacimiento > hoyISO()) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
   if (!form.telefono || form.telefono <= 0) errores.telefono = 'Debe ser un número positivo';
-  if (form.correoElectronico && !EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido';
-  if (form.contrasena && form.contrasena.length < 6) errores.contrasena = 'Mínimo 6 caracteres';
+  if (!form.correoElectronico.trim()) errores.correoElectronico = 'El correo es obligatorio';
+  else if (!EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido';
+  if (!form.contrasena || form.contrasena.length < 6) errores.contrasena = 'Mínimo 6 caracteres';
   return errores;
 }
 
@@ -129,23 +133,37 @@ export default function RegistrarClienteDiario() {
             />
           </Field>
 
-          <Field label="Correo electrónico (opcional)" htmlFor="correo" error={errores.correoElectronico}>
+          <Field label="Fecha de nacimiento" htmlFor="nacimiento" required error={errores.fechaDeNacimiento}>
+            <Input
+              id="nacimiento"
+              type="date"
+              max={hoyISO()}
+              value={formData.fechaDeNacimiento}
+              onChange={(e) => actualizar('fechaDeNacimiento', e.target.value)}
+              required
+              error={!!errores.fechaDeNacimiento}
+            />
+          </Field>
+
+          <Field label="Correo electrónico" htmlFor="correo" required error={errores.correoElectronico}>
             <Input
               id="correo"
               type="email"
               autoComplete="email"
               value={formData.correoElectronico}
               onChange={(e) => actualizar('correoElectronico', e.target.value)}
+              required
               error={!!errores.correoElectronico}
             />
           </Field>
 
-          <Field label="Contraseña (opcional)" htmlFor="contrasena" help="Mínimo 6 caracteres. Sin contraseña no podrá usar el portal del cliente." error={errores.contrasena}>
+          <Field label="Contraseña" htmlFor="contrasena" required help="Mínimo 6 caracteres. La usará para ingresar al portal del cliente." error={errores.contrasena}>
             <PasswordInput
               id="contrasena"
               autoComplete="new-password"
               value={formData.contrasena}
               onChange={(e) => actualizar('contrasena', e.target.value)}
+              required
               error={!!errores.contrasena}
             />
           </Field>

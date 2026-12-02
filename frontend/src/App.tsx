@@ -17,6 +17,7 @@ import SolicitudesBaja from './pages/SolicitudesBaja';
 import ReporteEps from './pages/ReporteEps';
 import RegistroCliente from './pages/RegistroCliente';
 import FacturaEps from './pages/FacturaEps';
+import Configuracion from './pages/Configuracion';
 import { Toaster } from 'react-hot-toast';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 
@@ -40,6 +41,14 @@ function App() {
             element={
               <PrivateRoute allowedRoles={['ADMINISTRADOR']}>
                 <AdminDashboard />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/configuracion"
+            element={
+              <PrivateRoute allowedRoles={['ADMINISTRADOR']}>
+                <Configuracion />
               </PrivateRoute>
             }
           />

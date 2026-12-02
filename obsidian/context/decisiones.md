@@ -97,6 +97,35 @@ Formato: fecha · decisión · motivo. Se añade una entrada al cerrar cada sesi
 
 ---
 
+## 2026-12-01 · Cupos configurables en base de datos
+
+- **Fecha:** 2026-12-01
+- **Decisión:** los cupos de administradores, secretarias, entrenadores y
+  clientes por entrenador se guardan en la entidad `ConfiguracionCupos` (fila
+  única, `id=1`) y se editan desde `/configuracion` (solo admin). El backend es
+  la única fuente de verdad; el frontend los consulta en
+  `GET /api/configuracion/cupos` y no hardcodea valores.
+- **Motivo:** los cupos estaban repartidos y desalineados (backend 1/2/3,
+  frontend 2/4/6, documentación 1/2/3) y cambiar la regla exigía recompilar. El
+  gimnasio necesita ampliar el equipo sin tocar código. Defaults: 2/4/6/4.
+- **Consecuencias:**
+  - `UsuarioSistemaService` y `AsignacionEntrenadorService` validan contra los
+    cupos vigentes; `ClienteService` y `SolicitudPlusService` los usan para la
+    asignación automática.
+  - Los cupos de rol cuentan solo usuarios **activos**: desactivar libera el
+    cupo. Se puede desactivar un admin si queda otro activo; nunca el último.
+  - Reducir un cupo por debajo del uso actual no desactiva a nadie; solo impide
+    crear o reactivar hasta liberar espacio.
+- **Alternativas descartadas:**
+  - *Seguir con constantes en el backend*: obliga a recompilar y mantiene la
+    inconsistencia con la vista.
+  - *Guardar los cupos en `localStorage`*: cada navegador tendría una regla
+    distinta y el backend seguiría sin poder validar.
+  - *Contar administradores por total (incluidos inactivos)*: al desactivar un
+    admin su cupo quedaba ocupado para siempre, sin forma de reemplazarlo.
+
+---
+
 ## Plantilla
 
 - Fecha:

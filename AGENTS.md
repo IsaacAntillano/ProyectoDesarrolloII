@@ -23,13 +23,16 @@ Vite · React 19 · TypeScript · Tailwind v4 · axios · react-router-dom.
   `POST /api/auth/login` con **documento y contraseña** y guarda
   `localStorage['user'] = { token, rol, documento, nombreCompleto }`.
   `src/services/api.ts` añade `Authorization: Bearer <token>` en cada petición.
-  `SeleccionarRol.tsx` sigue existiendo en `/seleccionar-rol`, pero ya no emite
-  token: es código obsoleto, no usar.
-- Rutas en `src/App.tsx`: `/` → `Login`; `/admin`, `/secretaria`,
-  `/entrenador`, `/cliente`, `/gestion-clientes`, `/registrar-cliente-*`,
-  `/registrar-pago`, `/gastos-operativos`, `/contratos-vencidos` y
-  `/solicitudes-plus`, todas protegidas por `PrivateRoute` con `allowedRoles`.
-  Las tres últimas son solo de `ADMINISTRADOR`.
+  El login (`Login.tsx`) es la única entrada; no existe selector de rol.
+- Rutas en `src/App.tsx`: `/` → `Login`; `/registro` (público); `/admin`,
+  `/secretaria`, `/entrenador`, `/cliente`, `/gestion-clientes`,
+  `/registrar-cliente-mensual`, `/registrar-cliente-diario`,
+  `/registrar-cliente-eps`, `/registrar-pago`, `/gastos-operativos`,
+  `/contratos-vencidos`, `/solicitudes-plus`, `/solicitudes-baja`,
+  `/reporte-eps/:documento`, `/factura-eps` y `/configuracion`, todas
+  protegidas por `PrivateRoute` con `allowedRoles`. Son solo de
+  `ADMINISTRADOR`: `gastos-operativos`, `contratos-vencidos`,
+  `solicitudes-plus`, `solicitudes-baja`, `factura-eps` y `configuracion`.
 - `npm run dev` proxy `/api` → `http://localhost:8080`. `src/services/api.ts`
   usa `import.meta.env.VITE_API_URL ?? '/api'`.
 - `npm run build` = `tsc -b && vite build` (typecheck incluido).
@@ -47,16 +50,18 @@ Vite · React 19 · TypeScript · Tailwind v4 · axios · react-router-dom.
 - Servicios: `entrenadorService.ts` (perfil, horarios, rutinas, evaluaciones y
   clientes asignados), `pagoService.ts` (pagos, plus, gastos y flujo de caja),
   `adminService.ts` (tarifas, equipos, flujo de caja y solicitudes plus),
-  `usuarioSistemaService.ts` (CRUD de usuarios) y `secretariaService.ts`
-  (ingresos).
+  `usuarioSistemaService.ts` (CRUD de usuarios), `configuracionService.ts`
+  (lectura/edición de cupos) y `secretariaService.ts` (ingresos).
 - Páginas destacadas: `GestionClientes.tsx` concentra los modales de contrato
   mensual, cancelación anticipada EPS y asignación/liberación de entrenador;
   `GastosOperativos.tsx`, `ContratosVencidos.tsx` y `SolicitudesPlus.tsx` son
   las vistas nuevas de administración.
-- `rolLimits.ts` codifica los cupos por rol (1 admin, 2 secretaria, 3
-  entrenador). Es una regla de negocio en la vista, sin contraparte en backend.
-  No confundir con el cupo de **4 clientes activos por entrenador**, que sí se
-  valida en backend (`AsignacionEntrenadorService`).
+- `rolLimits.ts` ya **no** fija cupos: recibe los cupos que expone el backend
+  (`configuracionService.ts`) y solo calcula disponibilidad por rol. Los cupos
+  son configurables por el administrador en `/configuracion`; el backend es la
+  fuente de verdad. Por defecto: 2 administradores, 4 secretarias, 6
+  entrenadores y 4 clientes activos por entrenador. Todos los roles cuentan solo
+  usuarios **activos** (desactivar libera el cupo).
 
 ## Backend (`backend/`)
 
@@ -77,7 +82,7 @@ com.victuscaf
 └── security/                   # SecurityConfig, JwtAuthFilter, JwtTokenProvider, AuthController
 ```
 
-Controllers (8 en `gimnasio` + el login en `security`):
+Controllers (9 en `gimnasio` + el login en `security`):
 
 | Controller | Ruta base | Rol |
 | --- | --- | --- |
@@ -90,6 +95,8 @@ Controllers (8 en `gimnasio` + el login en `security`):
 | `PagoController` | `/api/pagos` | secretaria, admin |
 | `EntrenadorController` | `/api/entrenador` | entrenador, admin |
 | `NotificacionController` | `/api/notificaciones` | secretaria, admin |
+| `SolicitudBajaController` | `/api/admin/solicitudes-baja` | admin |
+| `ConfiguracionController` | `/api/configuracion` | cualquier autenticado (solo lectura de cupos) |
 
 Ojo: `ClienteController` y `ClientePanelController` son distintos a propósito.
 El primero opera sobre cualquier cliente (registro, edición); el segundo solo
@@ -149,9 +156,10 @@ No hay `mvn` en el PATH → **siempre `./mvnw`**.
 8. `spring.jpa.open-in-view=false` está activo: los controllers que necesiten
    una relación lazy deben cargarla explícitamente en el service.
 9. **La asignación entrenador-cliente vive en `AsignacionEntrenador`**, no en el
-   cliente. `AsignacionEntrenadorService` valida el cupo de 4 activos, cierra la
-   asignación anterior y resincroniza `Entrenador.cantidadClientesActivos`. No
-   volver a usar el flag booleano del cliente como fuente de verdad.
+   cliente. `AsignacionEntrenadorService` valida el cupo configurable de clientes
+   activos (4 por defecto), cierra la asignación anterior y resincroniza
+   `Entrenador.cantidadClientesActivos`. No volver a usar el flag booleano del
+   cliente como fuente de verdad.
 10. **`origen` de la asignación importa:** `PRIMER_MES` se crea al registrar un
     particular mensual y lleva `fechaFin = hoy + 1 mes`; `PLUS` se crea al
     aprobar una `SolicitudEntrenadorPlus` y no lleva fecha de corte. Al vencer
@@ -177,7 +185,16 @@ No hay `mvn` en el PATH → **siempre `./mvnw`**.
   de entrenador. Es solo de administrador.
 - **Asignación manual de entrenador.** `PUT`/`DELETE
   /api/clientes/eps/{doc}/entrenador[/{docEntrenador}]` asignan o liberan al
-  entrenador de un beneficiario EPS, respetando el cupo de 4.
+  entrenador de un beneficiario EPS, respetando el cupo configurable.
+- **Cupos configurables.** `ConfiguracionCupos` (fila única, `id = 1`) guarda
+  `maxAdministradores`, `maxSecretarias`, `maxEntrenadores` y
+  `maxClientesPorEntrenador`. `ConfiguracionCuposService` los crea con valores
+  por defecto (2/4/6/4) si faltan. El admin los edita en
+  `GET`/`PUT /api/admin/configuracion/cupos`; cualquier autenticado los lee en
+  `GET /api/configuracion/cupos`. `UsuarioSistemaService` y
+  `AsignacionEntrenadorService` son los validadores. Los cupos de rol cuentan
+  solo usuarios activos, así desactivar libera espacio; siempre debe quedar al
+  menos un administrador activo.
 - **Servicio plus (PC-0011).** El cliente solicita con `POST
   /api/cliente/solicitud-plus` (solo tras el primer mes y sin entrenador
   activo). El admin lista, aprueba (elige entrenador o deja que el backend
@@ -207,3 +224,6 @@ Endpoint de ingreso canónico: `POST /api/acceso/registrar-ingreso`.
   verificación es local.
 - No hay despliegue a GitHub Pages configurado; `vite.config.ts` usa `base: '/'`
   para desarrollo local.
+- `docker-compose.yml` es un **artefacto legado** (`embobinados_db`/Postgres,
+  sin relación con Victus CAF): no levanta la app. Ignorarlo hasta reemplazarlo
+  por un compose real (MariaDB + backend + frontend).

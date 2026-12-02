@@ -74,10 +74,11 @@ import {
   ETIQUETA_ESTADO_CONTRATO,
 } from '../constants/labels';
 import { formatearFecha, formatearHora, formatearNumero } from '../utils/format';
+import { obtenerCuposGenerales } from '../services/configuracionService';
 
 type Tab = 'mensual' | 'diario' | 'eps';
 
-const CUPO_ENTRENADOR = 4;
+const CUPO_ENTRENADOR_POR_DEFECTO = 4;
 
 interface AccionConfirmable {
   tipo: 'inactivar' | 'reactivar' | 'liberar' | 'ingreso';
@@ -97,6 +98,7 @@ export default function GestionClientes() {
   const [editando, setEditando] = useState<ClienteBase | null>(null);
   const [formEdit, setFormEdit] = useState<ActualizarClienteDTO>({});
   const [entrenadores, setEntrenadores] = useState<UsuarioSistema[]>([]);
+  const [cupoMaximoEntrenador, setCupoMaximoEntrenador] = useState(CUPO_ENTRENADOR_POR_DEFECTO);
   const [guardando, setGuardando] = useState(false);
 
   // Modales de contrato, cancelación y asignación de entrenador (EPS).
@@ -162,6 +164,12 @@ export default function GestionClientes() {
       .then((usuarios) => setEntrenadores(usuarios.filter((u) => u.rol === 'ENTRENADOR' && u.estado)))
       .catch(() => setEntrenadores([]));
   }, [esAdmin]);
+
+  useEffect(() => {
+    obtenerCuposGenerales()
+      .then((c) => setCupoMaximoEntrenador(c.maxClientesPorEntrenador))
+      .catch(() => setCupoMaximoEntrenador(CUPO_ENTRENADOR_POR_DEFECTO));
+  }, []);
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -880,7 +888,7 @@ export default function GestionClientes() {
             <p className="text-sm text-gray-600">
               Cliente: <strong>{asignando.nombreCompleto}</strong>. Si ya tenía un entrenador, la
               asignación anterior se cerrará automáticamente. Cada entrenador atiende un máximo de{' '}
-              {CUPO_ENTRENADOR} clientes activos.
+              {cupoMaximoEntrenador} clientes activos.
             </p>
             <Field label="Entrenador" htmlFor="entrenador-select" required>
               <Select

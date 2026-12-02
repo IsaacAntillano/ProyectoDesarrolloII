@@ -14,15 +14,12 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UsuarioSistemaService {
 
-    private static final int MAX_ADMINISTRADORES = 1;
-    private static final int MAX_SECRETARIAS = 2;
-    private static final int MAX_ENTRENADORES = 3;
-
     private final UsuarioSistemaRepository usuarioSistemaRepository;
     private final AdministradorRepository administradorRepository;
     private final SecretariaRepository secretariaRepository;
     private final EntrenadorRepository entrenadorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ConfiguracionCuposService configuracionCuposService;
 
     public List<UsuarioSistema> listarTodos() {
         return usuarioSistemaRepository.findAll();
@@ -71,8 +68,10 @@ public class UsuarioSistemaService {
     public void desactivar(Long id) {
         UsuarioSistema usuario = usuarioSistemaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-        if (usuario.getRol() == Rol.ADMINISTRADOR) {
-            throw new RuntimeException("No se puede desactivar al administrador del sistema");
+        // Se permite desactivar un administrador siempre que quede otro activo.
+        if (usuario.getRol() == Rol.ADMINISTRADOR && Boolean.TRUE.equals(usuario.getEstado())
+                && usuarioSistemaRepository.countByRolAndEstado(Rol.ADMINISTRADOR, true) <= 1) {
+            throw new RuntimeException("No se puede desactivar al ultimo administrador activo");
         }
         usuario.setEstado(false);
         usuarioSistemaRepository.save(usuario);
@@ -94,19 +93,22 @@ public class UsuarioSistemaService {
     }
 
     private void validarCupoRol(Rol rol, Long idExcluir) {
+        ConfiguracionCupos cupos = configuracionCuposService.obtener();
         long count;
         int max;
         switch (rol) {
             case ADMINISTRADOR -> {
-                max = MAX_ADMINISTRADORES;
-                count = usuarioSistemaRepository.countByRol(rol);
+                max = cupos.getMaxAdministradores();
+                // Igual que secretarias y entrenadores, solo cuentan los activos:
+                // asi desactivar un administrador libera espacio para crear otro.
+                count = usuarioSistemaRepository.countByRolAndEstado(rol, true);
             }
             case SECRETARIA -> {
-                max = MAX_SECRETARIAS;
+                max = cupos.getMaxSecretarias();
                 count = usuarioSistemaRepository.countByRolAndEstado(rol, true);
             }
             case ENTRENADOR -> {
-                max = MAX_ENTRENADORES;
+                max = cupos.getMaxEntrenadores();
                 count = usuarioSistemaRepository.countByRolAndEstado(rol, true);
             }
             default -> throw new RuntimeException("Rol no válido");
@@ -119,7 +121,7 @@ public class UsuarioSistemaService {
         }
         if (count >= max) {
             throw new RuntimeException(switch (rol) {
-                case ADMINISTRADOR -> "Solo se permite un administrador en el sistema";
+                case ADMINISTRADOR -> "Cupo de administradores completado (máximo " + max + ")";
                 case SECRETARIA -> "Cupo de secretarias completado (máximo " + max + ")";
                 case ENTRENADOR -> "Cupo de entrenadores completado (máximo " + max + ")";
                 default -> "Cupo de rol completado";

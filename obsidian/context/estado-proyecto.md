@@ -1,6 +1,48 @@
 # Estado del proyecto
 
-> Snapshot al inicio/cierre de cada sesión. Última actualización: 2026-11-11.
+> Snapshot al inicio/cierre de cada sesión. Última actualización: 2026-12-01.
+
+## Sesión: 2026-12-01 (cierre · cupos configurables + usabilidad)
+
+### Último commit
+
+Pendiente: el árbol de trabajo sigue sucio; no se hizo commit en esta sesión.
+
+### Qué se hizo
+
+- **Cupos configurables.** Nueva entidad `ConfiguracionCupos` (fila única,
+  `id=1`), repositorio, DTO, servicio y endpoints
+  `GET`/`PUT /api/admin/configuracion/cupos` (admin) y
+  `GET /api/configuracion/cupos` (cualquier autenticado, solo lectura).
+  Defaults 2 administradores / 4 secretarias / 6 entrenadores / 4 clientes por
+  entrenador. `UsuarioSistemaService`, `AsignacionEntrenadorService`,
+  `ClienteService` y `SolicitudPlusService` dejaron de usar constantes y leen
+  los cupos vigentes.
+- **Regla de cupos.** Todos los roles cuentan solo usuarios activos; desactivar
+  libera el cupo. Se permite desactivar administradores siempre que quede al
+  menos uno activo (antes se bloqueaba a todos). `rolLimits.ts` del frontend ya
+  no hardcodea: recibe los cupos del backend.
+- **UI de configuración.** Página `/configuracion` (solo admin) con edición de
+  los cuatro cupos, uso actual, aviso cuando el cupo queda por debajo del uso y
+  enlace desde el panel de administración. Entrenador y secretaría muestran el
+  cupo real del backend.
+- **Formularios.** Registro diario/EPS ahora exige correo y contraseña (el
+  backend ya los exigía) con validación inline; fechas comparadas con
+  `hoyISO()` (zona local) en lugar de UTC; mensajes de cupo con el valor real.
+- **Documentación.** `AGENTS.md`, `README.md` y
+  `docs/evaluacion-heuristica.md` actualizados con cupos, endpoint y reglas.
+
+### Verificación
+
+- `./mvnw -q compile` ✅
+- `npm run build` ✅
+- `npm run lint` ✅ (0 errores)
+- Smoke test con MariaDB efímera en `/tmp` y backend real en `8080`:
+  login de admin/secretaría; lectura y edición de cupos; `PUT` inválido → 400;
+  secretaría no puede editar → 403; cupo de administradores (llenado, bloqueo,
+  liberación al desactivar y bloqueo del último admin activo); cupo de clientes
+  por entrenador (con 1 se rechaza el segundo cliente y al ampliar a 4 se
+  registra). La base temporal se eliminó al terminar.
 
 ## Sesión: 2026-11-11 (cierre · revisión 47 HU + prueba E2E)
 

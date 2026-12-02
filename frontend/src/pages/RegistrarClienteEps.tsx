@@ -6,6 +6,7 @@ import DocumentTypeBar from '../components/DocumentTypeBar';
 import { Field, Input, PasswordInput } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import HelpTip from '../components/ui/HelpTip';
+import { hoyISO } from '../utils/format';
 import toast from 'react-hot-toast';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,14 +17,16 @@ function validar(form: BeneficiarioEpsDTO): Record<string, string> {
   if (!form.numeroDeDocumento || form.numeroDeDocumento <= 0) errores.numeroDeDocumento = 'Debe ser un número positivo';
   if (!form.nombreCompleto.trim()) errores.nombreCompleto = 'El nombre es obligatorio';
   if (!form.fechaDeNacimiento) errores.fechaDeNacimiento = 'La fecha de nacimiento es obligatoria';
-  else if (form.fechaDeNacimiento > new Date().toISOString().slice(0, 10)) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
+  else if (form.fechaDeNacimiento > hoyISO()) errores.fechaDeNacimiento = 'No puede ser una fecha futura';
   if (!form.telefono || form.telefono <= 0) errores.telefono = 'Debe ser un número positivo';
-  if (form.correoElectronico && !EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido';
+  if (!form.correoElectronico.trim()) errores.correoElectronico = 'El correo es obligatorio';
+  else if (!EMAIL_RE.test(form.correoElectronico)) errores.correoElectronico = 'Ingresa un correo válido';
+  if (!form.contrasena || form.contrasena.length < 6) errores.contrasena = 'Mínimo 6 caracteres';
   if (!form.entidadEps.trim()) errores.entidadEps = 'La entidad EPS es obligatoria';
   if (!form.medicoRemitente.trim()) errores.medicoRemitente = 'El médico remitente es obligatorio';
   if (!form.sesionesAutorizadas || form.sesionesAutorizadas < 1) errores.sesionesAutorizadas = 'Debe ser al menos 1 sesión';
   if (!form.fechaFin) errores.fechaFin = 'La fecha de fin de la remisión es obligatoria';
-  else if (form.fechaFin < new Date().toISOString().slice(0, 10)) errores.fechaFin = 'No puede ser una fecha pasada';
+  else if (form.fechaFin < hoyISO()) errores.fechaFin = 'No puede ser una fecha pasada';
   if (!form.diagnostico.trim()) errores.diagnostico = 'El diagnóstico es obligatorio';
   if (!form.zonaCuerpoTratar.trim()) errores.zonaCuerpoTratar = 'La zona a tratar es obligatoria';
   return errores;
