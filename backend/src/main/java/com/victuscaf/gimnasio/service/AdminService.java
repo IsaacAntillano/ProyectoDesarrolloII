@@ -44,6 +44,16 @@ public class AdminService {
                 .orElseThrow(() -> new RuntimeException("No hay flujo de caja para esa fecha"));
     }
 
+    public List<FlujoDeCaja> consultarFlujoCajaRango(LocalDate desde, LocalDate hasta) {
+        if (desde == null || hasta == null) {
+            throw new RuntimeException("Debes indicar la fecha inicial y la fecha final");
+        }
+        if (hasta.isBefore(desde)) {
+            throw new RuntimeException("La fecha final no puede ser anterior a la fecha inicial");
+        }
+        return flujoDeCajaRepository.findByFechaBetweenOrderByFechaAsc(desde, hasta);
+    }
+
     public List<BitacoraAccion> consultarBitacora(LocalDate desde, LocalDate hasta) {
         return bitacoraRepository.findByFechaBetweenOrderByFechaDescHoraDesc(desde, hasta);
     }
@@ -67,7 +77,19 @@ public class AdminService {
         tarifa.setValorPlus(valorPlus);
         tarifa.setIdAdminModificador(idAdminModificador);
         tarifa.setFechaUltimaModificacion(LocalDate.now());
-        return tarifaRepository.save(tarifa);
+        Tarifa guardada = tarifaRepository.save(tarifa);
+
+        // PA-0015: dejar rastro de la actualización de tarifa.
+        BitacoraAccion bitacora = new BitacoraAccion();
+        bitacora.setIdUsuarioSistema(idAdminModificador);
+        bitacora.setFecha(LocalDate.now());
+        bitacora.setHora(java.time.LocalTime.now());
+        bitacora.setTipoAccion(com.victuscaf.gimnasio.models.TipoAccion.MODIFICACION_TARIFA);
+        bitacora.setDescripcion("Tarifa " + tipo + " actualizada (mensual=" + valorMensual
+                + ", diario=" + valorDiario + ", plus=" + valorPlus + ")");
+        bitacoraRepository.save(bitacora);
+
+        return guardada;
     }
 
     // ─── Equipos ─────────────────────────────────────────────────────

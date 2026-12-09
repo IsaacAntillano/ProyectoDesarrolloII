@@ -1,6 +1,8 @@
 import api from './api';
 import { type ApiResponse, unwrap } from './apiTypes';
 
+export type Turno = 'MANANA' | 'TARDE';
+
 // Esta interfaz debe ser exportada
 export interface UsuarioSistema {
   idUsuarioSistema: number;
@@ -12,6 +14,12 @@ export interface UsuarioSistema {
   rol: 'ADMINISTRADOR' | 'ENTRENADOR' | 'SECRETARIA';
   estado: boolean;
   contrasena?: string;
+  /** Solo entrenadores. */
+  especialidad?: string;
+  /** Solo entrenadores. */
+  salario?: number;
+  /** Solo secretarias. */
+  turno?: Turno;
 }
 
 export type UsuarioSistemaInput = {
@@ -22,6 +30,9 @@ export type UsuarioSistemaInput = {
   correoElectronico: string;
   rol: UsuarioSistema['rol'];
   contrasena?: string;
+  especialidad?: string;
+  salario?: number;
+  turno?: Turno;
 };
 
 export const listarUsuarios = () =>
