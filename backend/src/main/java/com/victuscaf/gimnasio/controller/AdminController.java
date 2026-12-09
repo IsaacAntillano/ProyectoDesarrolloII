@@ -173,6 +173,15 @@ public class AdminController {
                 ApiResponse.success("Flujo de caja consultado", adminService.consultarFlujoCaja(fecha)));
     }
 
+    /** Consulta el flujo de caja de un rango de fechas (PA-0008). */
+    @GetMapping("/flujo-caja/rango")
+    public ResponseEntity<ApiResponse<List<FlujoDeCaja>>> consultarFlujoCajaRango(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return ResponseEntity.ok(ApiResponse.success("Flujo de caja por rango",
+                adminService.consultarFlujoCajaRango(desde, hasta)));
+    }
+
     // ─── Horarios de beneficiarios EPS (GE-0006) ─────────────────────
 
     /** Cupos libres del entrenador asignado al beneficiario EPS. */

@@ -64,6 +64,12 @@ export const crearEquipo = (data: EquipoDTO) =>
 export const consultarFlujoCaja = (fecha: string) =>
   api.get<ApiResponse<FlujoCaja>>('/admin/flujo-caja', { params: { fecha } }).then(unwrap);
 
+/** Consulta flujos de caja en un rango de fechas (PA-0008). */
+export const consultarFlujoCajaRango = (desde: string, hasta: string) =>
+  api
+    .get<ApiResponse<FlujoCaja[]>>('/admin/flujo-caja/rango', { params: { desde, hasta } })
+    .then(unwrap);
+
 // ─── Factura EPS (PA-0009) ──────────────────────────────────────────
 
 export interface FacturaEps {

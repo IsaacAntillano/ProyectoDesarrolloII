@@ -107,6 +107,9 @@ export default function EntrenadorDashboard() {
     perimetroPierna: '',
     presionArterial: '',
     frecuenciaCardiaca: '',
+    observaciones: '',
+    nivelDolor: '',
+    movilidadArticular: '',
   });
 
   const clienteActivo = clientes.find((c) => String(c.numeroDocumento) === clienteDoc) ?? null;
@@ -256,7 +259,7 @@ export default function EntrenadorDashboard() {
     const numero = (v: string) => Number(v);
 
     if (!medForm.peso || numero(medForm.peso) <= 0) errores.peso = 'Debe ser mayor que 0';
-    if (!medForm.talla || numero(medForm.talla) <= 0.3 || numero(medForm.talla) > 2.5) errores.talla = 'Debe estar entre 0,3 y 2,5 m';
+    if (!medForm.talla || numero(medForm.talla) < 100 || numero(medForm.talla) > 300) errores.talla = 'Debe estar entre 100 y 300 cm';
     if (!medForm.porcentajeGrasa || numero(medForm.porcentajeGrasa) < 0 || numero(medForm.porcentajeGrasa) > 70) errores.porcentajeGrasa = 'Debe estar entre 0 y 70 %';
     if (!medForm.perimetroCintura || numero(medForm.perimetroCintura) <= 0) errores.perimetroCintura = 'Debe ser mayor que 0';
     if (!medForm.perimetroCadera || numero(medForm.perimetroCadera) <= 0) errores.perimetroCadera = 'Debe ser mayor que 0';
@@ -278,7 +281,7 @@ export default function EntrenadorDashboard() {
       const historial = await historialEvaluaciones(target.numeroDocumento);
       const medidas = {
         peso: numero(medForm.peso),
-        talla: numero(medForm.talla),
+        talla: numero(medForm.talla) / 100,
         porcentajeGrasa: numero(medForm.porcentajeGrasa),
         perimetroCintura: numero(medForm.perimetroCintura),
         perimetroCadera: numero(medForm.perimetroCadera),
@@ -286,6 +289,9 @@ export default function EntrenadorDashboard() {
         perimetroPierna: numero(medForm.perimetroPierna),
         presionArterial: medForm.presionArterial.trim(),
         frecuenciaCardiaca: numero(medForm.frecuenciaCardiaca),
+        observaciones: medForm.observaciones.trim() || undefined,
+        nivelDolor: medForm.nivelDolor !== '' ? numero(medForm.nivelDolor) : undefined,
+        movilidadArticular: medForm.movilidadArticular !== '' ? numero(medForm.movilidadArticular) : undefined,
       };
       if (historial.length === 0) {
         await registrarEvaluacionInicial(target.numeroDocumento, medidas);
@@ -298,6 +304,7 @@ export default function EntrenadorDashboard() {
         peso: '', talla: '', porcentajeGrasa: '', perimetroCintura: '',
         perimetroCadera: '', perimetroBrazo: '', perimetroPierna: '',
         presionArterial: '', frecuenciaCardiaca: '',
+        observaciones: '', nivelDolor: '', movilidadArticular: '',
       });
       cargar();
       void cargarSeguimiento();
@@ -651,8 +658,8 @@ export default function EntrenadorDashboard() {
                   <Field label="Peso (kg)" htmlFor="eval-peso" required error={erroresEval.peso}>
                     <Input id="eval-peso" type="number" step="any" inputMode="decimal" value={medForm.peso} onChange={(e) => setMedForm({ ...medForm, peso: e.target.value })} required error={!!erroresEval.peso} />
                   </Field>
-                  <Field label="Talla (m)" htmlFor="eval-talla" required error={erroresEval.talla}>
-                    <Input id="eval-talla" type="number" step="any" inputMode="decimal" value={medForm.talla} onChange={(e) => setMedForm({ ...medForm, talla: e.target.value })} required error={!!erroresEval.talla} />
+                  <Field label="Altura (cm)" htmlFor="eval-talla" required error={erroresEval.talla} help="Entre 100 y 300 cm">
+                    <Input id="eval-talla" type="number" min={100} max={300} step="1" inputMode="numeric" placeholder="170" value={medForm.talla} onChange={(e) => setMedForm({ ...medForm, talla: e.target.value })} required error={!!erroresEval.talla} />
                   </Field>
                   <Field label="Grasa (%)" htmlFor="eval-grasa" required error={erroresEval.porcentajeGrasa}>
                     <Input id="eval-grasa" type="number" step="any" inputMode="decimal" value={medForm.porcentajeGrasa} onChange={(e) => setMedForm({ ...medForm, porcentajeGrasa: e.target.value })} required error={!!erroresEval.porcentajeGrasa} />
@@ -676,6 +683,17 @@ export default function EntrenadorDashboard() {
                     <Input id="eval-fc" type="number" inputMode="numeric" value={medForm.frecuenciaCardiaca} onChange={(e) => setMedForm({ ...medForm, frecuenciaCardiaca: e.target.value })} required error={!!erroresEval.frecuenciaCardiaca} />
                   </Field>
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Nivel de dolor (0-10, opcional)" htmlFor="eval-dolor" help="Útil para seguimiento EPS">
+                    <Input id="eval-dolor" type="number" min={0} max={10} inputMode="numeric" value={medForm.nivelDolor} onChange={(e) => setMedForm({ ...medForm, nivelDolor: e.target.value })} />
+                  </Field>
+                  <Field label="Movilidad articular (opcional)" htmlFor="eval-movilidad" help="Escala definida por el entrenador">
+                    <Input id="eval-movilidad" type="number" min={0} inputMode="numeric" value={medForm.movilidadArticular} onChange={(e) => setMedForm({ ...medForm, movilidadArticular: e.target.value })} />
+                  </Field>
+                </div>
+                <Field label="Observaciones (opcional)" htmlFor="eval-obs">
+                  <Textarea id="eval-obs" rows={2} value={medForm.observaciones} onChange={(e) => setMedForm({ ...medForm, observaciones: e.target.value })} placeholder="Notas de la evaluación" />
+                </Field>
                 <Button type="submit" loading={guardando} disabled={clientes.length === 0}>
                   Registrar evaluación
                 </Button>

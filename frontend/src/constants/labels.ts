@@ -70,6 +70,11 @@ export const ETIQUETA_ORIGEN_ASIGNACION: Record<string, string> = {
   PLUS: 'Servicio Plus',
 };
 
+export const ETIQUETA_TURNO: Record<string, string> = {
+  MANANA: 'Mañana',
+  TARDE: 'Tarde',
+};
+
 export const ETIQUETA_TIPO_MEMBRESIA: Record<string, string> = {
   MENSUAL: 'Mensual',
   TRIMESTRAL: 'Trimestral',

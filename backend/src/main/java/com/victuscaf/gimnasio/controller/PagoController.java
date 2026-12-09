@@ -201,6 +201,16 @@ public class PagoController {
                 pagoService.listarTarifas()));
     }
 
+    /** Pagos registrados en una fecha (detalle para flujo de caja, PA-0008). */
+    @GetMapping("/del-dia")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<ApiResponse<List<Pago>>> pagosDelDia(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+        LocalDate dia = fecha == null ? LocalDate.now() : fecha;
+        return ResponseEntity.ok(ApiResponse.success("Pagos del dia",
+                pagoService.consultarPagosPorFecha(dia)));
+    }
+
     /** Gastos operativos de una fecha (nomina, arriendo, mantenimiento). */
     @GetMapping("/gastos")
     @PreAuthorize("hasRole('ADMINISTRADOR')")

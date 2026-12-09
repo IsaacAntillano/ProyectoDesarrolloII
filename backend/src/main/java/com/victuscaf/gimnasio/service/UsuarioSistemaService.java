@@ -61,6 +61,7 @@ public class UsuarioSistemaService {
         if (dto.getContrasena() != null && !dto.getContrasena().isBlank()) {
             existente.setContrasena(passwordEncoder.encode(dto.getContrasena()));
         }
+        aplicarCamposPorRol(existente, dto);
         return usuarioSistemaRepository.save(existente);
     }
 
@@ -139,14 +140,14 @@ public class UsuarioSistemaService {
             case SECRETARIA -> {
                 Secretaria s = new Secretaria();
                 copiarCampos(s, dto, encoded);
-                s.setTurno(Turno.MANANA);
+                s.setTurno(dto.getTurno() != null ? dto.getTurno() : Turno.MANANA);
                 yield secretariaRepository.save(s);
             }
             case ENTRENADOR -> {
                 Entrenador e = new Entrenador();
                 copiarCampos(e, dto, encoded);
-                e.setEspecialidad("General");
-                e.setSalario(0);
+                e.setEspecialidad(dto.getEspecialidad() != null && !dto.getEspecialidad().isBlank() ? dto.getEspecialidad().trim() : "General");
+                e.setSalario(dto.getSalario() != null ? dto.getSalario() : 0);
                 e.setCantidadClientesActivos(0);
                 yield entrenadorRepository.save(e);
             }
@@ -162,5 +163,24 @@ public class UsuarioSistemaService {
         u.setContrasena(encoded);
         u.setRol(dto.getRol());
         u.setEstado(true);
+    }
+
+    /** Actualiza campos propios del rol (especialidad/salario/turno) sin cambiar el rol. */
+    private void aplicarCamposPorRol(UsuarioSistema existente, UsuarioSistemaRequestDTO dto) {
+        if (existente instanceof Entrenador entrenador) {
+            if (dto.getEspecialidad() != null && !dto.getEspecialidad().isBlank()) {
+                entrenador.setEspecialidad(dto.getEspecialidad().trim());
+            }
+            if (dto.getSalario() != null) {
+                if (dto.getSalario() < 0) {
+                    throw new RuntimeException("El salario no puede ser negativo");
+                }
+                entrenador.setSalario(dto.getSalario());
+            }
+        } else if (existente instanceof Secretaria secretaria) {
+            if (dto.getTurno() != null) {
+                secretaria.setTurno(dto.getTurno());
+            }
+        }
     }
 }

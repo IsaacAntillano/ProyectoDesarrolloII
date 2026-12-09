@@ -47,11 +47,11 @@ public class DataSeeder implements ApplicationRunner {
         log.info("Seeder: base vacia, cargando datos iniciales");
 
         crearUsuario("CC", 100000001L, "Ana Administradora", 3001234567L,
-                "ana@victus.co", Rol.ADMINISTRADOR, "admin123");
+                "ana@victus.co", Rol.ADMINISTRADOR, "admin123", null, null, null);
         crearUsuario("CC", 100000002L, "Sara Secretaria", 3007654321L,
-                "sara@victus.co", Rol.SECRETARIA, "secretaria123");
+                "sara@victus.co", Rol.SECRETARIA, "secretaria123", null, null, com.victuscaf.gimnasio.models.Turno.MANANA);
         crearUsuario("CC", 100000003L, "Enzo Entrenador", 3009998888L,
-                "enzo@victus.co", Rol.ENTRENADOR, "entrenador123");
+                "enzo@victus.co", Rol.ENTRENADOR, "entrenador123", "Fuerza y acondicionamiento", 1800000.0, null);
 
         // Tarifas por defecto (valores que luego se pueden ajustar por la API).
         pagoService.actualizarTarifa(TipoDeCliente.PARTICULAR_MENSUAL, 85000, 15000, 95000, 100000001L);
@@ -67,7 +67,8 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private void crearUsuario(String tipoDoc, Long numero, String nombre, Long telefono,
-                              String correo, Rol rol, String contrasena) {
+                              String correo, Rol rol, String contrasena,
+                              String especialidad, Double salario, com.victuscaf.gimnasio.models.Turno turno) {
         UsuarioSistemaRequestDTO dto = new UsuarioSistemaRequestDTO();
         dto.setTipoDeDocumento(tipoDoc);
         dto.setNumeroDeDocumento(numero);
@@ -76,6 +77,9 @@ public class DataSeeder implements ApplicationRunner {
         dto.setCorreoElectronico(correo);
         dto.setRol(rol);
         dto.setContrasena(contrasena);
+        dto.setEspecialidad(especialidad);
+        dto.setSalario(salario);
+        dto.setTurno(turno);
         try {
             usuarioSistemaService.crear(dto);
         } catch (Exception e) {
