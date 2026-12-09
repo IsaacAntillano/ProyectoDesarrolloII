@@ -112,13 +112,13 @@ inyectan repositorios directamente, y los controllers devuelven entities JPA
 
 ### Comandos
 
-No hay `mvn` en el PATH → **siempre `./mvnw`**.
+No hay `mvn` en el PATH → **siempre `./mvnw` desde `backend/`**.
 
 | Tarea | Comando |
 | --- | --- |
-| Compilar | `./mvnw -q compile` |
-| Levantar | `./mvnw spring-boot:run` |
-| Empaquetar | `./mvnw clean package` |
+| Compilar | `cd backend && ./mvnw -q compile` |
+| Levantar | `cd backend && ./mvnw spring-boot:run` |
+| Empaquetar | `cd backend && ./mvnw clean package` |
 
 ### Configuración
 
@@ -220,10 +220,8 @@ Endpoint de ingreso canónico: `POST /api/acceso/registrar-ingreso`.
 
 - `.metals/`, `.bloop/`, `backend.log`, `BcryptGen.*` son artefactos y están en
   `.gitignore`. Si aparecen trackeados, sacarlos con `git rm --cached`.
-- `.github/modernize/` es salida de herramienta, no CI. **No hay CI**: la
-  verificación es local.
+- **No hay CI**: la verificación es local (compile + build + lint).
 - No hay despliegue a GitHub Pages configurado; `vite.config.ts` usa `base: '/'`
   para desarrollo local.
-- `docker-compose.yml` es un **artefacto legado** (`embobinados_db`/Postgres,
-  sin relación con Victus CAF): no levanta la app. Ignorarlo hasta reemplazarlo
-  por un compose real (MariaDB + backend + frontend).
+- No hay `docker-compose.yml`: la app se levanta con MariaDB local y los
+  comandos de `README.md`.
