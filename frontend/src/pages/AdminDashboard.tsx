@@ -22,7 +22,7 @@ import {
   type EquipoDTO,
   type FlujoCaja,
 } from '../services/adminService';
-import { generarFlujoCaja } from '../services/pagoService';
+import { generarFlujoCaja, gastosDelDia, pagosDelDia, type GastoOperativo, type Pago } from '../services/pagoService';
 import Layout from '../components/Layout';
 import DocumentTypeBar from '../components/DocumentTypeBar';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
@@ -36,6 +36,9 @@ import {
   ETIQUETA_TIPO_CLIENTE,
   ETIQUETA_ESTADO_EQUIPO,
   ETIQUETA_TURNO,
+  ETIQUETA_TIPO_PAGO,
+  ETIQUETA_METODO_PAGO,
+  ETIQUETA_TIPO_GASTO,
 } from '../constants/labels';
 import { formatearFecha, formatearMoneda } from '../utils/format';
 import { cupoDisponible, mensajeCupo } from '../constants/rolLimits';
@@ -51,6 +54,7 @@ export default function AdminDashboard() {
   const [modo, setModo] = useState<'list' | 'create' | 'edit'>('list');
   const [currentUser, setCurrentUser] = useState<UsuarioSistema | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [detalleUsuario, setDetalleUsuario] = useState<UsuarioSistema | null>(null);
   const [formData, setFormData] = useState({
     tipoDeDocumento: 'CC',
     numeroDeDocumento: 0,
@@ -77,6 +81,8 @@ export default function AdminDashboard() {
   });
   const [equipos, setEquipos] = useState<Equipo[]>([]);
   const [equiposProximo, setEquiposProximo] = useState<Equipo[]>([]);
+  const [equipoFiltro, setEquipoFiltro] = useState('');
+  const [equipoEstadoFiltro, setEquipoEstadoFiltro] = useState<'TODOS' | Equipo['estadoEquipo']>('TODOS');
   const [equipoForm, setEquipoForm] = useState<Partial<EquipoDTO>>({
     nombre: '',
     descripcion: '',
@@ -104,6 +110,8 @@ export default function AdminDashboard() {
   const [flujoModo, setFlujoModo] = useState<'dia' | 'rango'>('dia');
   const [flujoCaja, setFlujoCaja] = useState<FlujoCaja | null>(null);
   const [flujoRango, setFlujoRango] = useState<FlujoCaja[]>([]);
+  const [movimientosPagos, setMovimientosPagos] = useState<Pago[]>([]);
+  const [movimientosGastos, setMovimientosGastos] = useState<GastoOperativo[]>([]);
   const [consultando, setConsultando] = useState(false);
   const [generandoFlujo, setGenerandoFlujo] = useState(false);
   const [errorFlujo, setErrorFlujo] = useState<string | null>(null);
@@ -196,9 +204,17 @@ export default function AdminDashboard() {
     setConsultando(true);
     setErrorFlujo(null);
     setFlujoRango([]);
+    setMovimientosPagos([]);
+    setMovimientosGastos([]);
     try {
       const datos = await consultarFlujoCaja(fecha);
       setFlujoCaja(datos);
+      const [pagos, gastos] = await Promise.all([
+        pagosDelDia(fecha).catch(() => [] as Pago[]),
+        gastosDelDia(fecha).catch(() => [] as GastoOperativo[]),
+      ]);
+      setMovimientosPagos(pagos);
+      setMovimientosGastos(gastos);
     } catch (err) {
       setFlujoCaja(null);
       setErrorFlujo(
@@ -219,6 +235,8 @@ export default function AdminDashboard() {
     setConsultando(true);
     setErrorFlujo(null);
     setFlujoCaja(null);
+    setMovimientosPagos([]);
+    setMovimientosGastos([]);
     try {
       const datos = await consultarFlujoCajaRango(flujoDesde, flujoHasta);
       setFlujoRango(datos);
@@ -258,6 +276,8 @@ export default function AdminDashboard() {
     if (resourceTab === 'flujoCaja') {
       setFlujoCaja(null);
       setFlujoRango([]);
+      setMovimientosPagos([]);
+      setMovimientosGastos([]);
       setErrorFlujo(null);
     }
   }, [section, resourceTab]);
@@ -593,6 +613,41 @@ export default function AdminDashboard() {
         }
       />
 
+      {detalleUsuario && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detalle-usuario-titulo"
+          onClick={(e) => { if (e.target === e.currentTarget) setDetalleUsuario(null); }}
+        >
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+            <h3 id="detalle-usuario-titulo" className="text-lg font-semibold text-gray-900">Detalle del usuario</h3>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-gray-500">Nombre</dt><dd className="font-medium">{detalleUsuario.nombreCompleto}</dd></div>
+              <div><dt className="text-gray-500">Documento</dt><dd className="font-medium">{detalleUsuario.tipoDeDocumento} {detalleUsuario.numeroDeDocumento}</dd></div>
+              <div><dt className="text-gray-500">Correo</dt><dd className="font-medium break-all">{detalleUsuario.correoElectronico}</dd></div>
+              <div><dt className="text-gray-500">Teléfono</dt><dd className="font-medium">{detalleUsuario.telefono}</dd></div>
+              <div><dt className="text-gray-500">Rol</dt><dd className="font-medium">{etiqueta({ ADMINISTRADOR: 'Administrador', SECRETARIA: 'Secretaria', ENTRENADOR: 'Entrenador' }, detalleUsuario.rol)}</dd></div>
+              <div><dt className="text-gray-500">Estado</dt><dd><StatusBadge tone={detalleUsuario.estado ? 'green' : 'red'}>{detalleUsuario.estado ? 'Activo' : 'Inactivo'}</StatusBadge></dd></div>
+              {detalleUsuario.rol === 'ENTRENADOR' && (
+                <>
+                  <div><dt className="text-gray-500">Especialidad</dt><dd className="font-medium">{detalleUsuario.especialidad || 'General'}</dd></div>
+                  <div><dt className="text-gray-500">Salario</dt><dd className="font-medium">{detalleUsuario.salario != null ? formatearMoneda(detalleUsuario.salario) : '—'}</dd></div>
+                </>
+              )}
+              {detalleUsuario.rol === 'SECRETARIA' && (
+                <div><dt className="text-gray-500">Turno</dt><dd className="font-medium">{etiqueta(ETIQUETA_TURNO, detalleUsuario.turno)}</dd></div>
+              )}
+            </dl>
+            <div className="mt-6 flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setDetalleUsuario(null)}>Cerrar</Button>
+              <Button onClick={() => { const u = detalleUsuario; setDetalleUsuario(null); editUser(u); }}>Editar</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
         <p>
           <strong>Cupos:</strong>{' '}
@@ -738,6 +793,15 @@ export default function AdminDashboard() {
                               </StatusBadge>
                             </td>
                             <td className="px-6 py-4 text-right text-sm font-medium space-x-2">
+                              <button
+                                type="button"
+                                onClick={() => setDetalleUsuario(user)}
+                                className="text-gray-700 hover:text-gray-900 inline-flex rounded-md p-1 [&:focus-visible]:outline-none [&:focus-visible]:ring-2 [&:focus-visible]:ring-gray-500"
+                                title="Ver detalle"
+                                aria-label={`Ver detalle de ${user.nombreCompleto}`}
+                              >
+                                <FiList size={18} aria-hidden="true" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => editUser(user)}
@@ -1135,6 +1199,19 @@ export default function AdminDashboard() {
 
                 <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
                   <h2 className="text-xl font-semibold mb-4">Inventario de equipos</h2>
+                  <div className="mb-4 grid gap-3 md:grid-cols-2">
+                    <Field label="Buscar equipo" htmlFor="equipo-buscar" help="Filtra por nombre o descripción">
+                      <Input id="equipo-buscar" type="search" value={equipoFiltro} onChange={(e) => setEquipoFiltro(e.target.value)} placeholder="Ej: caminadora" />
+                    </Field>
+                    <Field label="Estado" htmlFor="equipo-filtro-estado">
+                      <Select id="equipo-filtro-estado" value={equipoEstadoFiltro} onChange={(e) => setEquipoEstadoFiltro(e.target.value as 'TODOS' | Equipo['estadoEquipo'])}>
+                        <option value="TODOS">Todos</option>
+                        {Object.entries(ETIQUETA_ESTADO_EQUIPO).map(([valor, texto]) => (
+                          <option key={valor} value={valor}>{texto}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200 text-sm">
                       <caption className="sr-only">Inventario de equipos</caption>
@@ -1146,24 +1223,34 @@ export default function AdminDashboard() {
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
-                        {equipos.map((equipo) => (
-                          <tr key={equipo.idEquipo} className="hover:bg-gray-50">
-                            <td className="px-4 py-3 font-medium">{equipo.nombre}</td>
-                            <td className="px-4 py-3">
-                              <StatusBadge tone={toneEquipo[equipo.estadoEquipo] ?? 'gray'}>
-                                {etiqueta(ETIQUETA_ESTADO_EQUIPO, equipo.estadoEquipo)}
-                              </StatusBadge>
-                            </td>
-                            <td className="px-4 py-3">{formatearFecha(equipo.proximoMantenimiento)}</td>
-                          </tr>
-                        ))}
-                        {equipos.length === 0 && (
-                          <tr>
-                            <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                              No hay equipos registrados todavía.
-                            </td>
-                          </tr>
-                        )}
+                        {(() => {
+                          const q = equipoFiltro.trim().toLowerCase();
+                          const filtrados = equipos.filter((eq) => {
+                            const coincideTexto = !q || eq.nombre.toLowerCase().includes(q) || (eq.descripcion || '').toLowerCase().includes(q);
+                            const coincideEstado = equipoEstadoFiltro === 'TODOS' || eq.estadoEquipo === equipoEstadoFiltro;
+                            return coincideTexto && coincideEstado;
+                          });
+                          if (filtrados.length === 0) {
+                            return (
+                              <tr>
+                                <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
+                                  {equipos.length === 0 ? 'No hay equipos registrados todavía.' : 'No hay equipos que coincidan con el filtro.'}
+                                </td>
+                              </tr>
+                            );
+                          }
+                          return filtrados.map((equipo) => (
+                            <tr key={equipo.idEquipo} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 font-medium">{equipo.nombre}</td>
+                              <td className="px-4 py-3">
+                                <StatusBadge tone={toneEquipo[equipo.estadoEquipo] ?? 'gray'}>
+                                  {etiqueta(ETIQUETA_ESTADO_EQUIPO, equipo.estadoEquipo)}
+                                </StatusBadge>
+                              </td>
+                              <td className="px-4 py-3">{formatearFecha(equipo.proximoMantenimiento)}</td>
+                            </tr>
+                          ));
+                        })()}
                       </tbody>
                     </table>
                   </div>
@@ -1253,50 +1340,113 @@ export default function AdminDashboard() {
               </div>
 
               {flujoModo === 'dia' && flujoCaja && (
-                <dl className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm grid gap-4 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Fecha</dt>
-                    <dd className="text-lg font-semibold">{formatearFecha(flujoCaja.fecha)}</dd>
+                <>
+                  <dl className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm grid gap-4 md:grid-cols-2">
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Fecha</dt>
+                      <dd className="text-lg font-semibold">{formatearFecha(flujoCaja.fecha)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Ingreso mensual</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoParticular)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Ingreso diario</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoParticularDiario)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Copago EPS</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoCopagoEps)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Ingreso factura EPS</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoFacturaEps)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Ingreso Plus</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoPlus)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Egresos de mantenimiento</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosMantenimiento)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Egresos de nómina</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosNomina)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Egresos de arriendo</dt>
+                      <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosArriendo)}</dd>
+                    </div>
+                    <div className="space-y-1">
+                      <dt className="text-sm text-gray-500">Utilidad neta</dt>
+                      <dd className={`text-lg font-semibold ${flujoCaja.utilidadNeta >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                        {formatearMoneda(flujoCaja.utilidadNeta)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                      <h3 className="text-lg font-semibold mb-3">Ingresos del día</h3>
+                      {movimientosPagos.length === 0 ? (
+                        <p className="text-sm text-gray-500">No hay pagos registrados para esta fecha.</p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-gray-200 text-sm">
+                            <caption className="sr-only">Pagos del día</caption>
+                            <thead className="bg-gray-50">
+                              <tr>
+                                {['Tipo', 'Método', 'Estado', 'Valor'].map((h) => (
+                                  <th key={h} scope="col" className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {movimientosPagos.map((p) => (
+                                <tr key={p.id} className="hover:bg-gray-50">
+                                  <td className="px-3 py-2">{etiqueta(ETIQUETA_TIPO_PAGO, p.tipoPago)}</td>
+                                  <td className="px-3 py-2">{etiqueta(ETIQUETA_METODO_PAGO, p.metodoPago)}</td>
+                                  <td className="px-3 py-2">{p.estadoPago}</td>
+                                  <td className="px-3 py-2 font-medium text-green-700">{formatearMoneda(p.valor)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                      <h3 className="text-lg font-semibold mb-3">Gastos del día</h3>
+                      {movimientosGastos.length === 0 ? (
+                        <p className="text-sm text-gray-500">No hay gastos registrados para esta fecha.</p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full divide-y divide-gray-200 text-sm">
+                            <caption className="sr-only">Gastos del día</caption>
+                            <thead className="bg-gray-50">
+                              <tr>
+                                {['Tipo', 'Descripción', 'Valor'].map((h) => (
+                                  <th key={h} scope="col" className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {movimientosGastos.map((g) => (
+                                <tr key={g.id} className="hover:bg-gray-50">
+                                  <td className="px-3 py-2">{etiqueta(ETIQUETA_TIPO_GASTO, g.tipoGasto)}</td>
+                                  <td className="px-3 py-2">{g.descripcion}</td>
+                                  <td className="px-3 py-2 font-medium text-red-700">{formatearMoneda(g.valor)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Ingreso mensual</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoParticular)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Ingreso diario</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoParticularDiario)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Copago EPS</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoCopagoEps)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Ingreso factura EPS</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoFacturaEps)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Ingreso Plus</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalIngresoPlus)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Egresos de mantenimiento</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosMantenimiento)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Egresos de nómina</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosNomina)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Egresos de arriendo</dt>
-                    <dd className="text-lg font-semibold">{formatearMoneda(flujoCaja.totalEgresosArriendo)}</dd>
-                  </div>
-                  <div className="space-y-1">
-                    <dt className="text-sm text-gray-500">Utilidad neta</dt>
-                    <dd className={`text-lg font-semibold ${flujoCaja.utilidadNeta >= 0 ? 'text-green-700' : 'text-red-700'}`}>
-                      {formatearMoneda(flujoCaja.utilidadNeta)}
-                    </dd>
-                  </div>
-                </dl>
+                </>
               )}
 
               {flujoModo === 'rango' && flujoRango.length > 0 && (() => {

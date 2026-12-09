@@ -74,6 +74,10 @@ export const registrarNomina = (documentoEntrenador: number, valor: number, desc
 export const registrarMantenimiento = (idEquipo: number, valor: number, descripcion: string) =>
   api.post<ApiResponse<GastoOperativo>>(`/pagos/mantenimiento/${idEquipo}`, { valor, descripcion }).then(unwrap);
 
+/** Pagos registrados en una fecha (detalle flujo de caja). Solo admin. */
+export const pagosDelDia = (fecha?: string) =>
+  api.get<ApiResponse<Pago[]>>('/pagos/del-dia', { params: { fecha } }).then(unwrap);
+
 /** Gastos operativos de una fecha (por defecto, hoy). Solo admin. */
 export const gastosDelDia = (fecha?: string) =>
   api.get<ApiResponse<GastoOperativo[]>>('/pagos/gastos', { params: { fecha } }).then(unwrap);
